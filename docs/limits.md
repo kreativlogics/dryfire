@@ -35,8 +35,8 @@ gives it your environment variables back but still not your files or history.
 - Only PreToolUse is replayed. Other hook events (PostToolUse, UserPromptSubmit, Stop, ...) are not.
 - Calls come from assistant `tool_use` blocks in `~/.claude/projects/**/*.jsonl` and `$CLAUDE_CONFIG_DIR/projects`
   (plus `transcript_roots`). Calls Claude Code never recorded, or transcripts you deleted, are not there.
-- Hooks and settings are detected under `~/.claude` and the project's `.claude` folder; `detect` does not look in
-  `$CLAUDE_CONFIG_DIR` for settings. Pass such a hook with `--hook` instead.
+- Hooks and settings are detected under `~/.claude`, `$CLAUDE_CONFIG_DIR` (when set; its hooks get IDs that start
+  with `settings:config-dir`) and the project's `.claude` folder, plus managed settings.
 - A transcript's permission mode is the one last recorded before the call. Use `--permission-mode as-recorded` to send
   it; the default sends `default`.
 - Very large tool inputs are skipped and counted, and unreadable lines are counted, in the report's Run section.

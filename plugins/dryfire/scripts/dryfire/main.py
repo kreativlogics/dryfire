@@ -101,8 +101,11 @@ def select_hooks(args, env, eff):
     if args.checkrein is not None:
         root = checkrein.find(args.checkrein, env.home)
         if not root:
-            raise Fail("checkrein not found%s; pass the folder of a checkrein checkout or install" % (
-                " at %s" % args.checkrein if args.checkrein else " among installed plugins"))
+            if args.checkrein:
+                raise Fail("checkrein not found at %s. Pass the folder of a checkrein checkout (the one with "
+                           "plugins/checkrein in it), or leave the folder out to use an installed copy."
+                           % args.checkrein)
+            raise Fail("checkrein not found among installed plugins. " + checkrein.INSTALL_HINT)
         presets = [p.strip() for p in (args.checkrein_preset or "standard").split(",") if p.strip()]
         for p in presets:
             if p not in checkrein.PRESETS:
