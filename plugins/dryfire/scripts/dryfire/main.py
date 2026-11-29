@@ -340,7 +340,8 @@ def _sandbox_text(mode, any_hooks):
     if mode == "os":
         return "macOS sandbox (no network, writes only to a temp folder, no reads of your home folder) " \
                "with a temp HOME and clean environment"
-    return "temp HOME and clean environment only (no OS sandbox)"
+    return ("none (env only). This hook ran with your files and network. Only the temp HOME and clean "
+            "environment applied")
 
 
 def build_guards(args, env, eff):

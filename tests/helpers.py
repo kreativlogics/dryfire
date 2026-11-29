@@ -146,6 +146,7 @@ class TempCase(unittest.TestCase):
         try:
             os.environ.update(env_extra or {})
             argv = list(argv)
+            self._env_sandbox_setting(argv)
             if argv and argv[0] in ("detect", "scan", "replay", "approve"):
                 argv[1:1] = ["--data", self.t.data, "--project", self.t.project_dir]
             code = main.main(argv, out, err)
@@ -154,8 +155,18 @@ class TempCase(unittest.TestCase):
             os.environ.update(old)
         return code, out.getvalue(), err.getvalue()
 
+    def _env_sandbox_setting(self, argv):
+        """A test that asks for --sandbox env on a machine with no OS sandbox (Linux CI) gets the user setting
+        too, as a real user there would: the flag alone cannot loosen 'auto' (flags only tighten)."""
+        from dryfire import sandbox
+        if "--sandbox" in argv and argv[argv.index("--sandbox") + 1:][:1] == ["env"] \
+                and not sandbox.os_sandbox_available() and not getattr(self, "_sandbox_set", False):
+            self.cfgtool("set", "sandbox", "env")
+
     def cfgtool(self, *argv):
         from dryfire import cfgtool
+        if list(argv[:2]) == ["set", "sandbox"]:
+            self._sandbox_set = True
         out, err = io.StringIO(), io.StringIO()
         code = cfgtool.main(["--data", self.t.data, "--project", self.t.project_dir] + list(argv), out, err,
                             environ={})

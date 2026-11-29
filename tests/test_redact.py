@@ -449,7 +449,7 @@ class ReportTest(unittest.TestCase):
 
     def test_day_counts_read_naturally(self):
         md = report.markdown(summarize(["ls"], [StubGuard("a", lambda c: Outcome(NONE))]))
-        self.assertIn(" 1 active day.", md)
+        self.assertIn("History: 6 of the 24 days asked (2026-11-20 to 2026-11-25).", md)
 
     def test_code_keeps_matcher_text_readable(self):
         self.assertEqual(report.code("Edit|Write"), "`Edit|Write`")
