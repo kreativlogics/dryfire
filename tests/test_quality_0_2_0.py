@@ -86,6 +86,28 @@ class QACli(helpers.TempCase):
         self.assertIn("not a dryfire report", err)
         self.assertEqual(open(other).read(), "my notes")
 
+    def test_QA7_out_refuses_other_case_claude_folders_and_claude_json(self):
+        pack = self._pack()
+        proj = os.path.join(self.t.root, "proj")
+        os.makedirs(os.path.join(proj, ".Claude", "agents"))
+        os.makedirs(os.path.join(self.t.home, ".claude", "commands"), exist_ok=True)
+        for target in (os.path.join(self.t.home, ".CLAUDE", "commands", "evil.md"),
+                       os.path.join(proj, ".Claude", "agents", "x.md"),
+                       os.path.join(self.t.home, ".claude.json")):
+            code, _, err = self.cli("replay", "--pack", pack, "--out", target, "--quiet")
+            self.assertEqual(code, 1, target)
+            self.assertFalse(os.path.exists(target) and os.path.getsize(target) > 0, target)
+            self.assertNotIn(self.t.home, err)
+
+    def test_QA8_approval_command_has_no_home_without_slash_or_in_other_case(self):
+        self.t.write([self.t.bash("ls")])
+        h = self.t.home
+        for hook in ("cd %s && python3 guard.py" % h, "python3 %s/guard.py" % h.upper(),
+                     'python3 "%s/my guard.py"' % h):
+            code, out, err = self.cli("replay", "--hook", hook, "--quiet")
+            self.assertEqual(code, 3, hook)
+            self.assertNotIn(h.lower(), err.lower(), err)
+
 
 if __name__ == "__main__":
     unittest.main()

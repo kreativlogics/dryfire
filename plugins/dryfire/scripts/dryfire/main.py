@@ -196,15 +196,22 @@ def _selection_flags(args):
 
 def _paste_word(word, home):
     """Shell-quote a word for pasting; a path under home becomes ~/... when it needs no quotes (a ~ inside
-    quotes would not expand)."""
-    prefix = home.rstrip("/") + "/"
-    if home and word.startswith(prefix):
-        rest = word[len(prefix):]
+    quotes would not expand). Home matches in any case (macOS paths ignore it), with or without a slash after."""
+    home = (home or "").rstrip("/")
+    if not home:
+        return shlex.quote(word)
+    # Home ends at a slash, the end, or any character that cannot continue a folder name (/Users/me.other is
+    # another folder; /Users/me && ... is home).
+    found = re.compile(re.escape(home) + r"(?![A-Za-z0-9_\-]|\.[A-Za-z0-9_\-])", re.IGNORECASE)
+    if word.lower() == home.lower():
+        return "~"
+    if word.lower().startswith(home.lower() + "/"):
+        rest = word[len(home) + 1:]
         if rest and shlex.quote(rest) == rest:
             return "~/" + rest
-    if home and prefix in word:  # A path inside a quoted word: "$HOME" expands in double quotes, ~ does not.
-        parts = [re.sub(r'(["\\$`])', r"\\\1", piece) for piece in word.split(prefix)]
-        return '"' + "$HOME/".join(parts) + '"'
+    if found.search(word):  # A path inside a quoted word: "$HOME" expands in double quotes, ~ does not.
+        parts = [re.sub(r'(["\\$`])', r"\\\1", piece) for piece in found.split(word)]
+        return '"' + "$HOME".join(parts) + '"'
     return shlex.quote(word)
 
 
@@ -459,7 +466,7 @@ def _protected(env):
 
 # Files Claude Code reads as instructions or settings: a report written there would put transcript text in
 # charge of later sessions.
-_INSTRUCTION_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json")
+_INSTRUCTION_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json", ".claude.json")
 
 
 def _is_report(path):
@@ -491,12 +498,14 @@ def _check_out(path, env, force):
         if context.inside(full, d) or context.inside(real, os.path.realpath(d)):
             refuse("dryfire does not write reports into its own folder (%s)" % redact.mask_home(d, env.home))
     config_dirs = [os.path.join(env.home, ".claude"), detect.config_dir(env.home)]
+    # Folder names ignore case on macOS (.CLAUDE is .claude), so every comparison is on lower-case paths.
     for d in [c for c in config_dirs if c]:
-        if context.inside(full, d) or context.inside(real, os.path.realpath(d)):
+        if (context.inside(full.lower(), d.lower()) or context.inside(real.lower(), os.path.realpath(d).lower())
+                or context.inside(full, d) or context.inside(real, os.path.realpath(d))):
             refuse("dryfire does not write into Claude Code's settings folder (%s)" % redact.mask_home(d, env.home))
     for p in (full, real):
-        parts = p.split(os.sep)
-        if ".claude" in parts[:-1] or parts[-1].lower() in _INSTRUCTION_NAMES:
+        parts = p.lower().split(os.sep)
+        if ".claude" in parts[:-1] or parts[-1] in _INSTRUCTION_NAMES:
             refuse("%s is a file Claude Code reads as settings or instructions; pick another name" % shown)
     if not os.path.isdir(os.path.dirname(full)):
         refuse("folder %s does not exist" % redact.mask_home(os.path.dirname(full), env.home))
