@@ -3,3 +3,4 @@ __pycache__/
 .dryfire/
 *.tmp
 .DS_Store
+evals/results/

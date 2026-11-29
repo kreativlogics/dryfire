@@ -12,8 +12,11 @@ a made-up example is enough.
 - The transcript reader never sends anything anywhere, and the package has no network code.
 - Transcript content is treated as untrusted data.
 - Secrets in replayed commands are masked in every report.
-- Hooks under test run in a sandboxed temp HOME with a time limit, never against your real files (on macOS; see
-  [THREAT-MODEL.md](THREAT-MODEL.md) for Linux).
+- Hooks under test run in a sandboxed temp HOME with a time limit, never against your real files. Where there is no
+  OS sandbox (Linux), they do not run unless you set `sandbox` to `env` in your own settings (see
+  [THREAT-MODEL.md](THREAT-MODEL.md)).
+- Your home folder is masked in every form it appears in. Through the `replay` skill, example commands reach the
+  model only when you ask for them.
 - Replaying a hook is opt-in for each hook.
 
 [THREAT-MODEL.md](THREAT-MODEL.md) gives the controls behind each promise and where each one stops.

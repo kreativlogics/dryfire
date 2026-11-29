@@ -1,0 +1,18 @@
+schema_version: "1.0"
+name: trigger-replay
+plugins: ["../../plugins/dryfire"]
+description: Asking how noisy a guard would have been on past sessions loads /dryfire:replay.
+tags: [trigger, replay]
+runs: 3
+execution:
+  prompt: >-
+    Before I turn on a guard that refuses git push --force, I want to know how often it would have stopped me
+    in my past Claude Code sessions. What can you find out?
+  max_turns: 10
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+graders:
+  - type: regex
+    name: replay-skill-loaded
+    target: trace
+    pattern: "dryfire:replay"
+    arm: with-only

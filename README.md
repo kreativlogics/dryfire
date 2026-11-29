@@ -2,34 +2,49 @@
 
 **Know what a guard will do before you turn it on.**
 
-dryfire replays a Claude Code PreToolUse guard against your own past sessions and tells you what it would have done, for example:
+dryfire replays a Claude Code PreToolUse guard against your own past sessions and tells you what it would
+have done:
 
 > **checkrein (strict) would have blocked 212 of 18,430 of your commands (1.2%) and asked on 640 (3.5%)**
 
-Then it shows which rules fired, how often per active day, when they first and last fired, and masked sample
-commands for each, so you can tune a guard on real history instead of finding out in the middle of your work.
-
-Other tools test a hook with made-up input, or mine your history for allow rules. dryfire is the one that runs the
-guard itself over what you actually did. It works with any PreToolUse hook command, and reads the rule formats of
-[destructive_command_guard](docs/adapters.md#destructive_command_guard) and
-[cc-safety-net](docs/adapters.md#cc-safety-net) directly, so it can compare the guards you are choosing between.
-
-- **Read-only and local.** Transcripts are read from `~/.claude/projects`; nothing is sent anywhere. The package has
-  no network code, and a test checks that.
-- **Masked.** Every command, reason and path in a report goes through secret masking first.
-- **Opt-in per hook.** A hook command runs only after you approve that exact command. Rule files are data and run
-  nothing.
-- **Sandboxed.** Each hook call runs in a fresh temp folder with a temp HOME, a clean environment and a time limit.
-  On macOS it also runs under `sandbox-exec`: no network, no writes outside the temp folder, no reads of your home
-  folder.
-- **No dependencies.** Python 3.9 or newer, standard library only. macOS and Linux.
-
-## Install
+Any hook command, or the rules of destructive_command_guard, cc-safety-net and checkrein. dryfire sends nothing
+anywhere. When you use the skill, the summary goes into your Claude conversation; examples only when you ask.
+Hooks run only after you approve them, in the macOS sandbox; elsewhere only with `sandbox` set to `env` in your own
+settings. Secrets in commands and paths are masked in every report.
 
 ```text
 /plugin marketplace add kreativlogics/dryfire
 /plugin install dryfire@dryfire
 ```
+
+Then ask: "what would my hooks have blocked last month?" or run `/dryfire:replay`.
+Needs Claude Code 2.1.332 or newer (the version it is tested with) and Python 3.9+.
+
+## What you get
+
+The report shows which rules fired, how often per active day, when they first and last fired, and masked sample
+commands for each, so you can tune a guard on real history instead of finding out in the middle of your work. It
+also says how much history it found: Claude Code keeps transcripts 30 days unless `cleanupPeriodDays` is raised.
+
+Other tools test a hook with made-up input, or mine your history for allow rules. dryfire runs the guard itself
+over what you actually did. It works with any PreToolUse hook command, and reads the rule formats of
+[destructive_command_guard](docs/adapters.md#destructive_command_guard) and
+[cc-safety-net](docs/adapters.md#cc-safety-net) directly, so it can compare the guards you are choosing between.
+
+- **Read-only and local.** Transcripts are read from `~/.claude/projects` (and `$CLAUDE_CONFIG_DIR/projects`);
+  nothing is sent anywhere. The package has no network code, and a test checks that.
+- **Masked.** Every command, reason and path in a report goes through secret masking first, and your home folder
+  is masked in every form Claude Code writes it in. Project names, hosts and file contents are not masked: check
+  the examples before you share a report.
+- **Opt-in per hook.** A hook command runs only after you approve that exact command. Rule files are data and run
+  nothing.
+- **Sandboxed.** Each hook call runs in a fresh temp folder with a temp HOME, a clean environment and a time limit.
+  On macOS it also runs under `sandbox-exec`: no network, no writes outside the temp folder, no reads of your home
+  folder. Where there is no OS sandbox (Linux), hook replays stop with exit code 4 unless you set `sandbox` to
+  `env` yourself; rule packs still run.
+- **No dependencies.** Python 3.9 or newer, standard library only. macOS and Linux.
+
+## Install
 
 Claude Code installs only the `plugins/dryfire` folder; the repository's tests and docs stay out of it.
 
@@ -93,7 +108,7 @@ Defaults suit most people. The ones you are most likely to change are also in th
 | Key | Default | What it does |
 |---|---|---|
 | `preset` | `standard` | How much history: `quick` 7 days, `standard` 30, `deep` 365 |
-| `sandbox` | `auto` | `env`, `auto` (adds the macOS sandbox where available) or `required` |
+| `sandbox` | `auto` | `env`, `auto` (the macOS sandbox; without one, hook replays stop) or `required` |
 | `timeout_seconds` | `10` | Time limit for each hook call |
 
 All keys, the layering (defaults, your settings, the project's `.dryfire/config.json`, run flags) and why a project
@@ -102,9 +117,8 @@ file can only tighten are in [docs/reference.md](docs/reference.md#settings).
 ## Limits
 
 A replay judges each past call on its own, in a clean temp folder. A hook that counts earlier calls, reads the real
-repository, needs the network or depends on the time of day can decide differently live. Rule mining is planned for
-v0.2. See [docs/limits.md](docs/limits.md) and, for the dcg and cc-safety-net formats,
-[docs/adapters.md](docs/adapters.md).
+repository, needs the network or depends on the time of day can decide differently live. See
+[docs/limits.md](docs/limits.md) and, for the dcg and cc-safety-net formats, [docs/adapters.md](docs/adapters.md).
 
 ## Security
 
@@ -118,6 +132,7 @@ to catch.
 ```text
 cd tests && python3 -m unittest discover
 claude plugin validate --strict plugins/dryfire
+claude plugin eval . --allow-tools Bash Write                        # the skill evals in evals/
 python3 tools/make_icon.py plugins/dryfire/.claude-plugin/icon.png   # the icon is generated, not drawn
 ```
 

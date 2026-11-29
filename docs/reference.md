@@ -1,6 +1,6 @@
 # dryfire reference
 
-dryfire v0.1. Every command below is `python3 plugins/dryfire/scripts/cli.py <command>` (the skills use
+dryfire 0.2. Every command below is `python3 plugins/dryfire/scripts/cli.py <command>` (the skills use
 `${CLAUDE_PLUGIN_ROOT}/scripts/cli.py`). The settings tool is `scripts/cfgtool.py`.
 
 ## Commands
@@ -91,7 +91,7 @@ globs, separators) are left as they are.
 | 1 | an error (bad flag value, unreadable file, no guard chosen, no transcripts) |
 | 2 | usage error (unknown flag, no command) |
 | 3 | a hook is not approved; the message gives the exact `approve` command |
-| 4 | `sandbox: required` on a system without the OS sandbox |
+| 4 | a hook replay on a system without the OS sandbox, unless your own settings say `sandbox env` |
 
 ## Rule packs
 

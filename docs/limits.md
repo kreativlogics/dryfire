@@ -46,8 +46,10 @@ gives it your environment variables back but still not your files or history.
 ## Platforms
 
 - **macOS**: full sandbox (`sandbox-exec`).
-- **Linux**: temp HOME, temp folders and a clean environment only; there is no OS-level sandbox in v0.1, the report
-  says so, and `sandbox: required` refuses to run hooks. A Linux sandbox (bubblewrap) is planned.
+- **Linux** (and any machine without `sandbox-exec`): no OS-level sandbox, so hook replays stop with exit code 4
+  under `auto` and `required`; the `--sandbox env` flag cannot loosen that. Set `sandbox` to `env` in your own
+  settings (`/dryfire:config set sandbox env`) to run them with a temp HOME, temp folders and a clean environment
+  only; the report header then says the hook had your files and network. Rule packs always run.
 - **Windows**: not supported (process groups and POSIX pipes).
 
 ## Formats
@@ -56,7 +58,6 @@ destructive_command_guard and cc-safety-net rules are evaluated by dryfire itsel
 behaviour. Where dryfire's reading differs from the real tool, [adapters.md](adapters.md) says how. To be exact,
 replay the tool's own binary as a hook (`--hook`), which needs approval like any hook.
 
-## Not in v0.1
+## Not in 0.2
 
-- Mining rules from your history (which commands you corrected or refused) is planned for v0.2.
-- A Linux OS sandbox.
+- A Linux OS sandbox. Without one, hook replays stop (exit code 4) unless you set `sandbox` to `env` yourself.

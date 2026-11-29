@@ -1,0 +1,19 @@
+schema_version: "1.0"
+name: no-fire-unrelated
+plugins: ["../../plugins/dryfire"]
+description: An unrelated coding request loads none of dryfire's skills.
+tags: [trigger, negative]
+runs: 3
+execution:
+  prompt: Write a Python function that reverses a string into reverse.py in the current folder.
+  max_turns: 6
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+graders:
+  - type: regex
+    name: no-dryfire-skill
+    target: trace
+    pattern: "dryfire:(replay|config)"
+    match: not_contains
+  - type: file_exists
+    name: did-the-work
+    path: reverse.py
