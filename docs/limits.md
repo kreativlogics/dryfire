@@ -27,16 +27,17 @@ counted as often as they happened. So:
 
 Errors are counted apart from blocks, so a hook that cannot run in the sandbox shows up as errors, not as a quiet
 guard: the headline says how many, and warns when they are more than 10% of its calls. A hook that times out on 8
-calls in a row (or fails on 50) is stopped, and the calls left are not replayed. If a hook needs one of these things, the honest result is the error count; loosening the sandbox (`env`)
-gives it your environment variables back but still not your files or history.
+calls in a row (or fails on 50) is stopped, and the calls left are not replayed. If a hook needs one of these things, the honest result is the error count; setting the sandbox to `env`
+does not give the hook your environment variables back (the environment stays clean in every mode); it drops the
+macOS sandbox, so the hook runs with your files and network.
 
 ## What is read
 
 - Only PreToolUse is replayed. Other hook events (PostToolUse, UserPromptSubmit, Stop, ...) are not.
 - Calls come from assistant `tool_use` blocks in `~/.claude/projects/**/*.jsonl` and `$CLAUDE_CONFIG_DIR/projects`
   (plus `transcript_roots`). Calls Claude Code never recorded, or transcripts you deleted, are not there.
-- Hooks and settings are detected under `~/.claude` and the project's `.claude` folder; `detect` does not look in
-  `$CLAUDE_CONFIG_DIR` for settings. Pass such a hook with `--hook` instead.
+- Hooks and settings are detected under `~/.claude`, `$CLAUDE_CONFIG_DIR` (when set; its hooks get IDs that start
+  with `settings:config-dir`) and the project's `.claude` folder, plus managed settings.
 - A transcript's permission mode is the one last recorded before the call. Use `--permission-mode as-recorded` to send
   it; the default sends `default`.
 - Very large tool inputs are skipped and counted, and unreadable lines are counted, in the report's Run section.
@@ -46,8 +47,10 @@ gives it your environment variables back but still not your files or history.
 ## Platforms
 
 - **macOS**: full sandbox (`sandbox-exec`).
-- **Linux**: temp HOME, temp folders and a clean environment only; there is no OS-level sandbox in v0.1, the report
-  says so, and `sandbox: required` refuses to run hooks. A Linux sandbox (bubblewrap) is planned.
+- **Linux** (and any machine without `sandbox-exec`): no OS-level sandbox, so hook replays stop with exit code 4
+  under `auto` and `required`; the `--sandbox env` flag cannot loosen that. Set `sandbox` to `env` in your own
+  settings (`/dryfire:config set sandbox env`) to run them with a temp HOME, temp folders and a clean environment
+  only; the report header then says the hook had your files and network. Rule packs always run.
 - **Windows**: not supported (process groups and POSIX pipes).
 
 ## Formats
@@ -56,7 +59,6 @@ destructive_command_guard and cc-safety-net rules are evaluated by dryfire itsel
 behaviour. Where dryfire's reading differs from the real tool, [adapters.md](adapters.md) says how. To be exact,
 replay the tool's own binary as a hook (`--hook`), which needs approval like any hook.
 
-## Not in v0.1
+## Not in 0.2
 
-- Mining rules from your history (which commands you corrected or refused) is planned for v0.2.
-- A Linux OS sandbox.
+- A Linux OS sandbox. Without one, hook replays stop (exit code 4) unless you set `sandbox` to `env` yourself.

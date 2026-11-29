@@ -1,6 +1,6 @@
 # dryfire reference
 
-dryfire v0.1. Every command below is `python3 plugins/dryfire/scripts/cli.py <command>` (the skills use
+dryfire 0.2. Every command below is `python3 plugins/dryfire/scripts/cli.py <command>` (the skills use
 `${CLAUDE_PLUGIN_ROOT}/scripts/cli.py`). The settings tool is `scripts/cfgtool.py`.
 
 ## Commands
@@ -19,7 +19,7 @@ Lists, without running anything:
 
 ### scan
 
-Counts past tool calls in the window by tool and by project folder. Shows no command text; tool names are
+Counts past tool calls in the window by tool, and says how many project folders they came from. Shows no command text; tool names are
 masked like everything else, since they come from transcripts.
 
 ### replay
@@ -51,12 +51,13 @@ Run options:
 | `--workers N` | hooks run in parallel |
 | `--samples N` | sample calls shown per rule (0 to 20) |
 | `--permission-mode MODE` | `permission_mode` sent to hooks, or `as-recorded` |
-| `--out FILE` (`--force`) | write the report to a file and print only the headline |
+| `--out FILE` (`--force`) | write the full report to a file and print it without examples (with `--json`, only the headline) |
 | `--json` | JSON instead of Markdown |
 | `--quiet` | no progress lines |
 
-`--out` refuses a path inside dryfire's data or plugin folders (symlinks resolved), and an existing file unless
-`--force` is given.
+`--out` refuses a path inside dryfire's data or plugin folders, inside `~/.claude`, `$CLAUDE_CONFIG_DIR` or any
+`.claude` folder, and files Claude Code reads as instructions (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+`.mcp.json`), symlinks resolved. An existing file needs `--force`, which replaces only an earlier dryfire report.
 
 ### approve
 
@@ -91,7 +92,7 @@ globs, separators) are left as they are.
 | 1 | an error (bad flag value, unreadable file, no guard chosen, no transcripts) |
 | 2 | usage error (unknown flag, no command) |
 | 3 | a hook is not approved; the message gives the exact `approve` command |
-| 4 | `sandbox: required` on a system without the OS sandbox |
+| 4 | a hook replay on a system without the OS sandbox, unless your own settings say `sandbox env` |
 
 ## Rule packs
 

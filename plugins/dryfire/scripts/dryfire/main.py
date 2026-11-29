@@ -10,6 +10,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shlex
 import sys
 
@@ -101,8 +102,11 @@ def select_hooks(args, env, eff):
     if args.checkrein is not None:
         root = checkrein.find(args.checkrein, env.home)
         if not root:
-            raise Fail("checkrein not found%s; pass the folder of a checkrein checkout or install" % (
-                " at %s" % args.checkrein if args.checkrein else " among installed plugins"))
+            if args.checkrein:
+                raise Fail("checkrein not found at %s. Pass the folder of a checkrein checkout (the one with "
+                           "plugins/checkrein in it), or leave the folder out to use an installed copy."
+                           % args.checkrein)
+            raise Fail("checkrein not found among installed plugins. " + checkrein.INSTALL_HINT)
         presets = [p.strip() for p in (args.checkrein_preset or "standard").split(",") if p.strip()]
         for p in presets:
             if p not in checkrein.PRESETS:
@@ -190,6 +194,27 @@ def _selection_flags(args):
     return out
 
 
+def _paste_word(word, home):
+    """Shell-quote a word for pasting; a path under home becomes ~/... when it needs no quotes (a ~ inside
+    quotes would not expand). Home matches in any case (macOS paths ignore it), with or without a slash after."""
+    home = (home or "").rstrip("/")
+    if not home:
+        return shlex.quote(word)
+    # Home ends at a slash, the end, or any character that cannot continue a folder name (/Users/me.other is
+    # another folder; /Users/me && ... is home).
+    found = re.compile(re.escape(home) + r"(?![A-Za-z0-9_\-]|\.[A-Za-z0-9_\-])", re.IGNORECASE)
+    if word.lower() == home.lower():
+        return "~"
+    if word.lower().startswith(home.lower() + "/"):
+        rest = word[len(home) + 1:]
+        if rest and shlex.quote(rest) == rest:
+            return "~/" + rest
+    if found.search(word):  # A path inside a quoted word: "$HOME" expands in double quotes, ~ does not.
+        parts = [re.sub(r'(["\\$`])', r"\\\1", piece) for piece in found.split(word)]
+        return '"' + "$HOME".join(parts) + '"'
+    return shlex.quote(word)
+
+
 def approval_help(missing, args, env, redactor):
     clean = redactor.clean
     lines = ["dryfire runs a hook only after you approve it. Not approved yet:"]
@@ -200,10 +225,13 @@ def approval_help(missing, args, env, redactor):
         lines.append("  - %s: %s  [%s]%s" % (name, clean(what, limit=200), fp,
                                              "  (from %s's config)" % clean(pdir) if pdir else ""))
     lines.append("Each runs once per distinct past call, in a temp folder with a temp HOME and a time limit, "
-                 "and never sees your real files when the macOS sandbox is on.")
-    words = ["python3", CLI, "approve", "--data", env.data_dir] + _selection_flags(args)
-    cmd = " ".join(shlex.quote(w) for w in words)
-    # Home stays spelled out here: a ~ inside quotes would not expand when the command is pasted.
+                 "and, in the macOS sandbox, no network and no reads in your home folder (paths outside it, such as "
+                 "/tmp, stay readable).")
+    words = ["python3", CLI, "approve"]
+    if env.data_dir != os.path.join(env.home, ".claude", "dryfire"):  # The approve command's own default.
+        words += ["--data", env.data_dir]
+    words += _selection_flags(args)
+    cmd = " ".join(_paste_word(w, env.home) for w in words)
     shown = redactor.keeping_home().clean(cmd, limit=4000, oneline=False)  # A longer one gets the note.
     if shown != cmd:
         lines.append("To approve, run 'approve' yourself with --data %s and the same --hook, --pack or --use "
@@ -340,7 +368,8 @@ def _sandbox_text(mode, any_hooks):
     if mode == "os":
         return "macOS sandbox (no network, writes only to a temp folder, no reads of your home folder) " \
                "with a temp HOME and clean environment"
-    return "temp HOME and clean environment only (no OS sandbox)"
+    return ("none (env only). This hook ran with your files and network. Only the temp HOME and clean "
+            "environment applied")
 
 
 def build_guards(args, env, eff):
@@ -416,12 +445,16 @@ def cmd_replay(args, env, out, eff):
     text = json.dumps(summary, indent=2) + "\n" if args.json else report.markdown(summary)
     if args.out:
         _write_out(args.out, text)
-        for g in summary["guards"]:
-            out.write(report.inline(report.headline(summary, g), 400) + "\n")
-            warning = report.failure_warning(g)
-            if warning:
-                out.write(report.inline(warning, 400) + "\n")
-        out.write("Report written to %s\n" % redactor.clean(os.path.abspath(os.path.expanduser(args.out))))
+        if args.json:
+            for g in summary["guards"]:
+                out.write(report.inline(report.headline(summary, g), 400) + "\n")
+                warning = report.failure_warning(g)
+                if warning:
+                    out.write(report.inline(warning, 400) + "\n")
+        else:  # The same report without examples: past commands stay in the file.
+            out.write(report.markdown(report.build(run_info, guards, kept, results, redactor, 0)))
+        out.write("Report written to %s (examples are in the file only)\n"
+                  % redactor.clean(os.path.abspath(os.path.expanduser(args.out))))
     else:
         out.write(text)
     return 0
@@ -431,16 +464,56 @@ def _protected(env):
     return [env.data_dir, os.path.join(env.home, ".claude", "dryfire"), selfguard.PLUGIN_ROOT]
 
 
+# Files Claude Code reads as instructions or settings: a report written there would put transcript text in
+# charge of later sessions.
+_INSTRUCTION_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json", ".claude.json")
+
+
+def _is_report(path):
+    """A file an earlier dryfire run wrote: a Markdown report or a JSON report. Only these --force replaces."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return False
+    if head.startswith(b"# dryfire report"):
+        return True
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("notice") == report.NOTICE
+
+
 def _check_out(path, env, force):
     full = os.path.abspath(os.path.expanduser(path))
     real = os.path.realpath(full)
+    shown = redact.mask_home(full, env.home) if env.home else full
+
+    def refuse(msg):
+        raise Fail("--out: " + msg)
+
     for d in _protected(env):
         if context.inside(full, d) or context.inside(real, os.path.realpath(d)):
-            raise Fail("--out: dryfire does not write reports into its own folder (%s)" % d)
+            refuse("dryfire does not write reports into its own folder (%s)" % redact.mask_home(d, env.home))
+    config_dirs = [os.path.join(env.home, ".claude"), detect.config_dir(env.home)]
+    # Folder names ignore case on macOS (.CLAUDE is .claude), so every comparison is on lower-case paths.
+    for d in [c for c in config_dirs if c]:
+        if (context.inside(full.lower(), d.lower()) or context.inside(real.lower(), os.path.realpath(d).lower())
+                or context.inside(full, d) or context.inside(real, os.path.realpath(d))):
+            refuse("dryfire does not write into Claude Code's settings folder (%s)" % redact.mask_home(d, env.home))
+    for p in (full, real):
+        parts = p.lower().split(os.sep)
+        if ".claude" in parts[:-1] or parts[-1] in _INSTRUCTION_NAMES:
+            refuse("%s is a file Claude Code reads as settings or instructions; pick another name" % shown)
     if not os.path.isdir(os.path.dirname(full)):
-        raise Fail("--out: folder %s does not exist" % os.path.dirname(full))
-    if os.path.exists(full) and not force:
-        raise Fail("--out: %s exists; pass --force to replace it" % full)
+        refuse("folder %s does not exist" % redact.mask_home(os.path.dirname(full), env.home))
+    if os.path.exists(full):
+        if not force:
+            refuse("%s exists; pass --force to replace it" % shown)
+        if not os.path.isfile(real) or not _is_report(real):
+            refuse("%s exists and is not a dryfire report; --force replaces only an earlier report" % shown)
 
 
 def _write_out(path, text):
@@ -561,7 +634,7 @@ def parser():
     o.add_argument("--workers", type=int, help="hooks run in parallel")
     o.add_argument("--samples", type=int, help="sample calls per rule")
     o.add_argument("--permission-mode", help="permission_mode sent to hooks, or as-recorded")
-    o.add_argument("--out", help="write the report to this file and print only the headline")
+    o.add_argument("--out", help="write the full report to this file; print it without examples (only the headline with --json)")
     o.add_argument("--force", action="store_true", help="replace an existing --out file")
     o.add_argument("--quiet", action="store_true", help="no progress lines on stderr")
     p = sub.add_parser("approve", allow_abbrev=False, help="approve hooks to run (or list and revoke approvals)")

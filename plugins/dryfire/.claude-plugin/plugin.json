@@ -1,6 +1,6 @@
 {
   "name": "dryfire",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A hook backtester. Replays a PreToolUse hook or rule pack, read-only, against the tool calls in your past Claude Code transcripts and reports what it would have blocked or asked about, with masked samples. Hooks run in a sandboxed temp home with a time limit, only after you approve them. Stdlib Python, no network, no dependencies.",
   "author": {
     "name": "KreativLogics",

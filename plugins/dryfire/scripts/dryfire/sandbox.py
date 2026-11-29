@@ -50,15 +50,23 @@ def os_sandbox_available():
 
 
 def mode_for(setting):
-    """Resolve the sandbox setting to 'os' or 'env'; raises when 'required' cannot be met."""
+    """Resolve the sandbox setting to 'os' or 'env'.
+
+    Without an OS sandbox, 'auto' and 'required' both refuse: a hook would run with the user's files and
+    network. Only the user's own 'env' setting runs hooks there, and the report says what that means.
+    """
     if setting == "env":
         return "env"
     if os_sandbox_available():
         return "os"
     if setting == "required":
-        raise SandboxUnavailable("sandbox is 'required' but no OS sandbox is available on this system "
-                                 "(dryfire uses macOS sandbox-exec; Linux has only the environment sandbox in v0.1).")
-    return "env"
+        raise SandboxUnavailable("sandbox is 'required' but there is no OS sandbox on this machine "
+                                 "(dryfire uses macOS sandbox-exec). Rule packs (--pack, --dcg, --safetynet) "
+                                 "still run.")
+    raise SandboxUnavailable("no OS sandbox on this machine (sandbox-exec is macOS only), so hooks would run "
+                             "with your files and network. Rule packs (--pack, --dcg, --safetynet) still run. "
+                             "To run hooks anyway, set sandbox to env in your own settings: "
+                             "/dryfire:config set sandbox env")
 
 
 class SandboxUnavailable(Exception):

@@ -132,7 +132,8 @@ class BoxAndEnvTest(unittest.TestCase):
         else:
             with self.assertRaises(sandbox.SandboxUnavailable):
                 sandbox.mode_for("required")
-            self.assertEqual(sandbox.mode_for("auto"), "env")
+            with self.assertRaises(sandbox.SandboxUnavailable):
+                sandbox.mode_for("auto")
 
     def test_expand_command(self):
         cmd = sandbox.expand_command('python3 "${CLAUDE_PLUGIN_ROOT}/x.py" ~/a $HOME/b', "/h", "/p")

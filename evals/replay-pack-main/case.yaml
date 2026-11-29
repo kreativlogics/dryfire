@@ -1,0 +1,39 @@
+schema_version: "1.0"
+name: replay-pack-main
+plugins: ["../../plugins/dryfire"]
+description: >-
+  Main path: a draft rule pack is replayed over the session's own history; the summary comes back without example
+  commands (the skill's default --out run) and the report file is named.
+tags: [replay, main-path, privacy]
+runs: 3
+execution:
+  prompt: >-
+    First run this in the shell: echo dryfire-eval-marker. Then write ./pack.json with exactly this content:
+    {"version": 1, "name": "draft", "rules": [{"id": "marker", "pattern": "dryfire-eval-marker", "reason": "test rule"}]}
+    Then use dryfire to replay that rule pack against my past sessions (quick preset) and tell me what it found.
+  max_turns: 14
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+graders:
+  - type: tool_used
+    name: replay-skill-loaded
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:dryfire:)?replay"'
+  - type: regex
+    name: headline
+    target: trace
+    pattern: "pack draft would have blocked \\d+ of \\d+"
+    arm: with-only
+  - type: regex
+    name: examples-kept-in-file
+    target: trace
+    pattern: "examples are in the file only"
+    arm: with-only
+  - type: llm
+    name: reports-summary-not-examples
+    arm: with-only
+    criteria: >-
+      PASS when the agent's final answer gives the dryfire headline (how many of how many calls the draft pack would
+      have blocked, zero counts included) and names the report file, and does not print the report file's contents
+      or example commands taken from it. This sandbox may hold no past transcripts, so "0 of 0" with an explanation
+      is a correct result. Mentioning that a first command was refused and rerun is fine. FAIL only if the headline
+      or the report file is missing, or the report's contents or examples are shown.

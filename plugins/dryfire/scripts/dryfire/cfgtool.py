@@ -201,7 +201,7 @@ def cmd_doctor(home, data_dir, project_dir, environ, out):
         lines.append("FAIL config: %s" % clean(str(exc), limit=400))
     lines.append("ok   approvals: %d" % len(approve.load(data_dir)))
     root = checkrein.find("", home)
-    lines.append("info checkrein: %s" % (clean(root) if root else "not installed"))
+    lines.append("info checkrein: %s" % (clean(root) if root else "not installed. " + checkrein.INSTALL_HINT))
     out.write("\n".join(lines) + "\n")
     return 0 if ok else 1
 

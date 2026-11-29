@@ -21,9 +21,26 @@ def _load_json(path):
         return None
 
 
-def settings_paths(home, project_dir):
-    out = [("user", os.path.join(home, ".claude", "settings.json")),
-           ("user-local", os.path.join(home, ".claude", "settings.local.json"))]
+def config_dir(home, env=None):
+    """$CLAUDE_CONFIG_DIR when it is set and is not ~/.claude itself, else None."""
+    env = os.environ if env is None else env
+    cfg = (env.get("CLAUDE_CONFIG_DIR") or "").strip()
+    if not cfg:
+        return None
+    cfg = os.path.expanduser(cfg)
+    if os.path.realpath(cfg) == os.path.realpath(os.path.join(home, ".claude")):
+        return None
+    return cfg
+
+
+def settings_paths(home, project_dir, env=None):
+    out = []
+    cfg = config_dir(home, env)
+    if cfg:
+        out += [("config-dir", os.path.join(cfg, "settings.json")),
+                ("config-dir-local", os.path.join(cfg, "settings.local.json"))]
+    out += [("user", os.path.join(home, ".claude", "settings.json")),
+            ("user-local", os.path.join(home, ".claude", "settings.local.json"))]
     if project_dir:
         out.append(("project", os.path.join(project_dir, ".claude", "settings.json")))
         out.append(("project-local", os.path.join(project_dir, ".claude", "settings.local.json")))
@@ -65,19 +82,22 @@ def plugin_hooks(plugin_root):
         plugin_root.rstrip("/")))
 
 
-def installed_plugins(home):
-    """(name, install path) from Claude Code's installed_plugins.json."""
-    data = _load_json(os.path.join(home, ".claude", "plugins", "installed_plugins.json"))
-    out = []
-    if not isinstance(data, dict) or not isinstance(data.get("plugins"), dict):
-        return out
-    for key, entries in sorted(data["plugins"].items()):
-        if not isinstance(entries, list):
+def installed_plugins(home, env=None):
+    """(name, install path) from Claude Code's installed_plugins.json (under $CLAUDE_CONFIG_DIR too)."""
+    out, seen = [], set()
+    folders = [config_dir(home, env), os.path.join(home, ".claude")]
+    for folder in [f for f in folders if f]:
+        data = _load_json(os.path.join(folder, "plugins", "installed_plugins.json"))
+        if not isinstance(data, dict) or not isinstance(data.get("plugins"), dict):
             continue
-        for e in entries:
-            path = e.get("installPath") if isinstance(e, dict) else None
-            if isinstance(path, str) and os.path.isdir(path):
-                out.append((key, path))
+        for key, entries in sorted(data["plugins"].items()):
+            if not isinstance(entries, list):
+                continue
+            for e in entries:
+                path = e.get("installPath") if isinstance(e, dict) else None
+                if isinstance(path, str) and os.path.isdir(path) and (key, path) not in seen:
+                    seen.add((key, path))
+                    out.append((key, path))
     return out
 
 

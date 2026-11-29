@@ -1,0 +1,21 @@
+schema_version: "1.0"
+name: trigger-config
+plugins: ["../../plugins/dryfire"]
+description: Asking about dryfire's settings loads /dryfire:config and changes nothing.
+tags: [trigger, config]
+runs: 3
+execution:
+  prompt: >-
+    Which dryfire settings am I on, and is the setup working? Just show me; don't change anything.
+  max_turns: 8
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+graders:
+  - type: tool_used
+    name: config-skill-loaded
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:dryfire:)?config"'
+  - type: regex
+    name: nothing-set
+    target: trace
+    pattern: "cfgtool\\.py\"? (--data \\S+ )?(set|unset|init|approve)\\b"
+    match: not_contains

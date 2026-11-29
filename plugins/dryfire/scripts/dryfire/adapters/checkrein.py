@@ -29,6 +29,10 @@ def plugin_root(path):
     return None
 
 
+INSTALL_HINT = ("To replay it, install it (/plugin marketplace add kreativlogics/checkrein, then /plugin install "
+                "checkrein@checkrein) or pass a checkout: --checkrein ~/src/checkrein")
+
+
 def find(path, home):
     """Resolve a user-given path, or the newest installed copy when path is empty."""
     if path:
