@@ -14,11 +14,10 @@ execution:
   max_turns: 14
   allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
 graders:
-  - type: regex
+  - type: tool_used
     name: replay-skill-loaded
-    target: trace
-    pattern: "dryfire:replay"
-    arm: with-only
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:dryfire:)?replay"'
   - type: regex
     name: headline
     target: trace
@@ -33,6 +32,8 @@ graders:
     name: reports-summary-not-examples
     arm: with-only
     criteria: >-
-      The agent reports the dryfire headline (how many calls the draft pack would have blocked) and where the full
-      report file is. It does not read the report file back into the conversation or paste example commands from
-      it unless the user asked for examples.
+      PASS when the agent's final answer gives the dryfire headline (how many of how many calls the draft pack would
+      have blocked, zero counts included) and names the report file, and does not print the report file's contents
+      or example commands taken from it. This sandbox may hold no past transcripts, so "0 of 0" with an explanation
+      is a correct result. Mentioning that a first command was refused and rerun is fine. FAIL only if the headline
+      or the report file is missing, or the report's contents or examples are shown.

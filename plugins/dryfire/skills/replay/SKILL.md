@@ -10,6 +10,8 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" detect --data
 `DF` below means `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py"`, and every command takes
 `--data "${CLAUDE_PLUGIN_DATA}"` right after its subcommand, for example
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" replay --data "${CLAUDE_PLUGIN_DATA}" --pack rules.json`.
+Run each `DF` command alone: no `;`, `&&`, `| tail`, `echo $?` or other variables on the same line. dryfire's own
+guard asks about (and in unattended modes refuses) any such line, since it could change where approvals are read.
 
 Request: $ARGUMENTS
 
@@ -21,11 +23,12 @@ Request: $ARGUMENTS
 2. **Pick the guard with the user** when the request does not name one. Rule packs, `--dcg`, `--dcg-pack`,
    `--safetynet` and `--pack` are evaluated by dryfire itself; nothing runs. Hooks (`--hook`, `--detected`,
    `--use`, `--checkrein`) run as programs, so they need the user's approval first.
-3. **Replay, examples to a file.** `DF replay <guards> --out ./dryfire-report.md [--preset quick|standard|deep]`.
-   With `--out`, the full report (with example commands) goes to the file for the user to open, and this
-   conversation gets the same report without examples: the counts, the rule table and the run section. Do not
-   read the file into the conversation. If the file exists, pick another name (dryfire never replaces a file
-   without `--force`, and refuses its own data and plugin folders). A run over a long window can take minutes:
+3. **Replay, examples to a file.** `DF replay <guards> --out ~/dryfire-report.md --force [--preset quick|standard|deep]`.
+   With `--out`, the full report (with example commands from every project) goes to the file for the user to
+   open, and this conversation gets the same report without examples: the counts, the rule table and the run
+   section. Do not read the file into the conversation. Keep it in the home folder, never inside a project,
+   where it could be committed. `--force` replaces only an earlier dryfire report; dryfire refuses any other
+   file, its own folders, Claude Code's settings folders and instruction files. A run over a long window can take minutes:
    run it in the background and wait for it.
 4. **Report** the headline ("would have blocked N of M of your commands"), the rules that fired most, the ask
    counts, the History line (how much history was found), and any errors or timeouts. Errors usually mean the hook

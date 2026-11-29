@@ -10,6 +10,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shlex
 import sys
 
@@ -201,6 +202,9 @@ def _paste_word(word, home):
         rest = word[len(prefix):]
         if rest and shlex.quote(rest) == rest:
             return "~/" + rest
+    if home and prefix in word:  # A path inside a quoted word: "$HOME" expands in double quotes, ~ does not.
+        parts = [re.sub(r'(["\\$`])', r"\\\1", piece) for piece in word.split(prefix)]
+        return '"' + "$HOME/".join(parts) + '"'
     return shlex.quote(word)
 
 
@@ -214,7 +218,8 @@ def approval_help(missing, args, env, redactor):
         lines.append("  - %s: %s  [%s]%s" % (name, clean(what, limit=200), fp,
                                              "  (from %s's config)" % clean(pdir) if pdir else ""))
     lines.append("Each runs once per distinct past call, in a temp folder with a temp HOME and a time limit, "
-                 "and never sees your real files when the macOS sandbox is on.")
+                 "and, in the macOS sandbox, no network and no reads in your home folder (paths outside it, such as "
+                 "/tmp, stay readable).")
     words = ["python3", CLI, "approve"]
     if env.data_dir != os.path.join(env.home, ".claude", "dryfire"):  # The approve command's own default.
         words += ["--data", env.data_dir]
@@ -452,16 +457,54 @@ def _protected(env):
     return [env.data_dir, os.path.join(env.home, ".claude", "dryfire"), selfguard.PLUGIN_ROOT]
 
 
+# Files Claude Code reads as instructions or settings: a report written there would put transcript text in
+# charge of later sessions.
+_INSTRUCTION_NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json")
+
+
+def _is_report(path):
+    """A file an earlier dryfire run wrote: a Markdown report or a JSON report. Only these --force replaces."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return False
+    if head.startswith(b"# dryfire report"):
+        return True
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("notice") == report.NOTICE
+
+
 def _check_out(path, env, force):
     full = os.path.abspath(os.path.expanduser(path))
     real = os.path.realpath(full)
+    shown = redact.mask_home(full, env.home) if env.home else full
+
+    def refuse(msg):
+        raise Fail("--out: " + msg)
+
     for d in _protected(env):
         if context.inside(full, d) or context.inside(real, os.path.realpath(d)):
-            raise Fail("--out: dryfire does not write reports into its own folder (%s)" % d)
+            refuse("dryfire does not write reports into its own folder (%s)" % redact.mask_home(d, env.home))
+    config_dirs = [os.path.join(env.home, ".claude"), detect.config_dir(env.home)]
+    for d in [c for c in config_dirs if c]:
+        if context.inside(full, d) or context.inside(real, os.path.realpath(d)):
+            refuse("dryfire does not write into Claude Code's settings folder (%s)" % redact.mask_home(d, env.home))
+    for p in (full, real):
+        parts = p.split(os.sep)
+        if ".claude" in parts[:-1] or parts[-1].lower() in _INSTRUCTION_NAMES:
+            refuse("%s is a file Claude Code reads as settings or instructions; pick another name" % shown)
     if not os.path.isdir(os.path.dirname(full)):
-        raise Fail("--out: folder %s does not exist" % os.path.dirname(full))
-    if os.path.exists(full) and not force:
-        raise Fail("--out: %s exists; pass --force to replace it" % full)
+        refuse("folder %s does not exist" % redact.mask_home(os.path.dirname(full), env.home))
+    if os.path.exists(full):
+        if not force:
+            refuse("%s exists; pass --force to replace it" % shown)
+        if not os.path.isfile(real) or not _is_report(real):
+            refuse("%s exists and is not a dryfire report; --force replaces only an earlier report" % shown)
 
 
 def _write_out(path, text):

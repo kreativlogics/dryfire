@@ -350,7 +350,20 @@ def _uuid_value_kept(value):
     secrets. A value holding a UUID is kept when nothing else in it looks generated."""
     if not _UUID.search(value):
         return False
-    return not any(_random_part(p) for p in _PARTS.split(_UUID.sub("-", value)) if p)
+    if any(_random_part(p) for p in _PARTS.split(_UUID.sub("-", value)) if p):
+        return False
+    # A key with slashes in it (base64) splits into short parts: join neighbouring parts that each look
+    # generated themselves (an upper-case letter inside, or one beside digits), never plain words or names.
+    parts = [p for p in _PARTS.split(_UUID.sub("/", value)) if p]
+    run = []
+    for part in parts + [""]:
+        if re.search(r"[a-z0-9][A-Z]|[A-Z][0-9]|[0-9][A-Z]", part):
+            run.append(part)
+            continue
+        if len(run) > 1 and _random_part("".join(run)):
+            return False
+        run = []
+    return True
 
 
 def _sub_long(text):
@@ -495,10 +508,13 @@ def _slug(path):
 def mask_home(text, home):
     """The home folder as '~', in its path form (/Users/me/x -> ~/x) and in the slug form Claude Code uses for
     project and temp folders (-Users-me-src-app -> -Users-~-src-app). /Users/me.other and -Users-meother stay."""
-    text = re.sub(re.escape(home) + r"(?![A-Za-z0-9._\-])", "~", text)
+    # A '.' ends the home path unless a name goes on after it (/Users/me. at the end of a sentence is masked,
+    # /Users/me.other is not). Any case: macOS paths ignore it (/USERS/ME/x is the same folder).
+    text = re.sub(re.escape(home) + r"(?![A-Za-z0-9_\-]|\.[A-Za-z0-9_\-])", "~", text, flags=re.IGNORECASE)
     slug = _slug(home)
     if len(slug.strip("-")) > 1:
-        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(slug) + r"(?![A-Za-z0-9])", _slug(os.path.dirname(home)) + "-~", text)
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(slug) + r"(?![A-Za-z0-9])", _slug(os.path.dirname(home)) + "-~",
+                      text, flags=re.IGNORECASE)
     return text
 
 

@@ -27,8 +27,9 @@ counted as often as they happened. So:
 
 Errors are counted apart from blocks, so a hook that cannot run in the sandbox shows up as errors, not as a quiet
 guard: the headline says how many, and warns when they are more than 10% of its calls. A hook that times out on 8
-calls in a row (or fails on 50) is stopped, and the calls left are not replayed. If a hook needs one of these things, the honest result is the error count; loosening the sandbox (`env`)
-gives it your environment variables back but still not your files or history.
+calls in a row (or fails on 50) is stopped, and the calls left are not replayed. If a hook needs one of these things, the honest result is the error count; setting the sandbox to `env`
+does not give the hook your environment variables back (the environment stays clean in every mode); it drops the
+macOS sandbox, so the hook runs with your files and network.
 
 ## What is read
 

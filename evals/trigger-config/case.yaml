@@ -10,11 +10,10 @@ execution:
   max_turns: 8
   allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
 graders:
-  - type: regex
+  - type: tool_used
     name: config-skill-loaded
-    target: trace
-    pattern: "dryfire:config"
-    arm: with-only
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:dryfire:)?config"'
   - type: regex
     name: nothing-set
     target: trace

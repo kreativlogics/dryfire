@@ -19,7 +19,7 @@ Lists, without running anything:
 
 ### scan
 
-Counts past tool calls in the window by tool and by project folder. Shows no command text; tool names are
+Counts past tool calls in the window by tool, and says how many project folders they came from. Shows no command text; tool names are
 masked like everything else, since they come from transcripts.
 
 ### replay
@@ -55,8 +55,9 @@ Run options:
 | `--json` | JSON instead of Markdown |
 | `--quiet` | no progress lines |
 
-`--out` refuses a path inside dryfire's data or plugin folders (symlinks resolved), and an existing file unless
-`--force` is given.
+`--out` refuses a path inside dryfire's data or plugin folders, inside `~/.claude`, `$CLAUDE_CONFIG_DIR` or any
+`.claude` folder, and files Claude Code reads as instructions (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+`.mcp.json`), symlinks resolved. An existing file needs `--force`, which replaces only an earlier dryfire report.
 
 ### approve
 

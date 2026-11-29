@@ -66,7 +66,9 @@ class ApprovalMessageTest(helpers.TempCase):
     def test_paths_under_home_paste_as_tilde(self):
         from dryfire import main
         self.assertEqual(main._paste_word("/Users/x/src/checkrein", "/Users/x"), "~/src/checkrein")
-        self.assertEqual(main._paste_word("/Users/x/My Code/a", "/Users/x"), "'/Users/x/My Code/a'")
+        self.assertEqual(main._paste_word("/Users/x/My Code/a", "/Users/x"), '"$HOME/My Code/a"')
+        self.assertEqual(main._paste_word("python3 /Users/x/g.py", "/Users/x"), '"python3 $HOME/g.py"')
+        self.assertEqual(main._paste_word('a"$b /Users/x/c', "/Users/x"), '"a\\"\\$b $HOME/c"')
         self.assertEqual(main._paste_word("/Users/xy/a", "/Users/x"), "/Users/xy/a")
 
     def test_default_data_folder_is_left_out(self):

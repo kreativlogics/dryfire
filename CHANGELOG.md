@@ -6,7 +6,11 @@
   `scan` and in reports. Paths that hold a session ID stay readable; real secrets are still masked.
 - The home folder is masked in every form Claude Code writes it in, including project folder names
   (`-Users-<name>-...`) and `/private/tmp/claude-<uid>/...`; a neighbour such as `/Users/<name>.other` is left
-  alone.
+  alone. A home path at the end of a sentence (`/Users/<name>.`) and in another case (`/USERS/<NAME>`) is masked
+  too, and so is a slash-split key beside a session ID.
+- `--out` refuses Claude Code's settings folders (`~/.claude`, `$CLAUDE_CONFIG_DIR`, any `.claude` folder) and
+  instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`); `--force` replaces only an earlier
+  dryfire report. The `replay` skill writes to `~/dryfire-report.md`, outside any project.
 - The report header says how much history was found ("History: 10 of the 365 days asked") and, when it is less
   than asked, that Claude Code keeps transcripts 30 days unless `cleanupPeriodDays` is raised.
 - No OS sandbox (Linux, or no `sandbox-exec`): a hook replay stops with exit code 4 unless your own settings say
@@ -15,8 +19,8 @@
 - `detect` reads settings and installed plugins under `$CLAUDE_CONFIG_DIR` (hook IDs `settings:config-dir#...`).
 - `--out` writes the full report to the file and prints it without examples. The `replay` skill uses that, so
   past commands reach the conversation only when you ask for examples, and then for the current project.
-- `doctor` and `--checkrein` say how to install checkrein or pass a checkout. The approve command uses `~` and
-  leaves out `--data` when it is the default.
+- `doctor` and `--checkrein` say how to install checkrein or pass a checkout. The approve command uses `~` (or `$HOME` inside a
+  quoted word) and leaves out `--data` when it is the default; `--out` errors mask the home folder.
 - Report notice: secrets and the home folder are masked; check the examples before you share a report.
 - A `claude plugin eval` suite for the two skills (`evals/`).
 - Rule mining is no longer planned.

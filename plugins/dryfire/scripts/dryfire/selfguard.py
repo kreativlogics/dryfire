@@ -749,8 +749,9 @@ def _near_dryfire(command, cwd, dirs, home, plugin_root):
         _mentions(plain, dirs, home)
 
 
-_SETS_DATA_VAR = ("dryfire: this command sets HOME or CLAUDE_PLUGIN_DATA before running dryfire, which changes "
-                  "where it reads approvals from. Confirm only if you chose it.")
+_SETS_DATA_VAR = ("dryfire: this command sets or may set HOME or CLAUDE_PLUGIN_DATA before running dryfire, which "
+                  "changes where it reads approvals from. Any variable, $?, $(...), glob or second command on a line "
+                  "that runs dryfire counts, so run the dryfire command on its own line. Confirm only if you chose it.")
 
 
 def check_bash(command, cwd, home, dirs, plugin_root, unattended):

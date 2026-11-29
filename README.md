@@ -132,7 +132,7 @@ to catch.
 ```text
 cd tests && python3 -m unittest discover
 claude plugin validate --strict plugins/dryfire
-claude plugin eval . --allow-tools Bash Write                        # the skill evals in evals/
+claude plugin eval . --allow-tools Bash Write --ablation none         # the skill evals in evals/ (scores the skill-use graders)
 python3 tools/make_icon.py plugins/dryfire/.claude-plugin/icon.png   # the icon is generated, not drawn
 ```
 
