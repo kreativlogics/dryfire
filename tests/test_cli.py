@@ -203,6 +203,23 @@ class ReplayCliTest(CliCase):
         os.symlink(self.t.data, link)
         self.assertEqual(self.replay("--pack", self.pack, "--out", os.path.join(link, "r.md"))[0], 1)
 
+    def test_out_keeps_examples_in_the_file_only(self):
+        target = os.path.join(self.t.root, "r.md")
+        code, out, err = self.replay("--pack", self.pack, "--out", target)
+        self.assertEqual(code, 0, err)
+        with open(target) as fh:
+            self.assertIn("git push --force origin master", fh.read())
+        self.assertNotIn("git push --force origin master", out)
+        self.assertIn("pack draft would have blocked 1 of 5", out)
+        self.assertIn("| force-push |", out)
+        self.assertIn("History:", out)
+        self.assertIn("examples are in the file only", out)
+
+    def test_samples_0_report_has_no_sample_blocks(self):
+        code, out, _ = self.replay("--pack", self.pack, "--samples", "0")
+        self.assertNotIn("git push --force origin master", out)
+        self.assertNotIn("x  git", out)
+
     def test_out_prints_the_failure_warning_too(self):
         broken = helpers.py_hook("sys.exit(3)")
         self.cli("approve", "--hook", broken)

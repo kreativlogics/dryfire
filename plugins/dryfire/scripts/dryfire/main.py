@@ -193,6 +193,17 @@ def _selection_flags(args):
     return out
 
 
+def _paste_word(word, home):
+    """Shell-quote a word for pasting; a path under home becomes ~/... when it needs no quotes (a ~ inside
+    quotes would not expand)."""
+    prefix = home.rstrip("/") + "/"
+    if home and word.startswith(prefix):
+        rest = word[len(prefix):]
+        if rest and shlex.quote(rest) == rest:
+            return "~/" + rest
+    return shlex.quote(word)
+
+
 def approval_help(missing, args, env, redactor):
     clean = redactor.clean
     lines = ["dryfire runs a hook only after you approve it. Not approved yet:"]
@@ -204,9 +215,11 @@ def approval_help(missing, args, env, redactor):
                                              "  (from %s's config)" % clean(pdir) if pdir else ""))
     lines.append("Each runs once per distinct past call, in a temp folder with a temp HOME and a time limit, "
                  "and never sees your real files when the macOS sandbox is on.")
-    words = ["python3", CLI, "approve", "--data", env.data_dir] + _selection_flags(args)
-    cmd = " ".join(shlex.quote(w) for w in words)
-    # Home stays spelled out here: a ~ inside quotes would not expand when the command is pasted.
+    words = ["python3", CLI, "approve"]
+    if env.data_dir != os.path.join(env.home, ".claude", "dryfire"):  # The approve command's own default.
+        words += ["--data", env.data_dir]
+    words += _selection_flags(args)
+    cmd = " ".join(_paste_word(w, env.home) for w in words)
     shown = redactor.keeping_home().clean(cmd, limit=4000, oneline=False)  # A longer one gets the note.
     if shown != cmd:
         lines.append("To approve, run 'approve' yourself with --data %s and the same --hook, --pack or --use "
@@ -420,12 +433,16 @@ def cmd_replay(args, env, out, eff):
     text = json.dumps(summary, indent=2) + "\n" if args.json else report.markdown(summary)
     if args.out:
         _write_out(args.out, text)
-        for g in summary["guards"]:
-            out.write(report.inline(report.headline(summary, g), 400) + "\n")
-            warning = report.failure_warning(g)
-            if warning:
-                out.write(report.inline(warning, 400) + "\n")
-        out.write("Report written to %s\n" % redactor.clean(os.path.abspath(os.path.expanduser(args.out))))
+        if args.json:
+            for g in summary["guards"]:
+                out.write(report.inline(report.headline(summary, g), 400) + "\n")
+                warning = report.failure_warning(g)
+                if warning:
+                    out.write(report.inline(warning, 400) + "\n")
+        else:  # The same report without examples: past commands stay in the file.
+            out.write(report.markdown(report.build(run_info, guards, kept, results, redactor, 0)))
+        out.write("Report written to %s (examples are in the file only)\n"
+                  % redactor.clean(os.path.abspath(os.path.expanduser(args.out))))
     else:
         out.write(text)
     return 0
@@ -565,7 +582,7 @@ def parser():
     o.add_argument("--workers", type=int, help="hooks run in parallel")
     o.add_argument("--samples", type=int, help="sample calls per rule")
     o.add_argument("--permission-mode", help="permission_mode sent to hooks, or as-recorded")
-    o.add_argument("--out", help="write the report to this file and print only the headline")
+    o.add_argument("--out", help="write the full report to this file; print it without examples (only the headline with --json)")
     o.add_argument("--force", action="store_true", help="replace an existing --out file")
     o.add_argument("--quiet", action="store_true", help="no progress lines on stderr")
     p = sub.add_parser("approve", allow_abbrev=False, help="approve hooks to run (or list and revoke approvals)")

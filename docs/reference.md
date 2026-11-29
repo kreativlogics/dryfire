@@ -51,7 +51,7 @@ Run options:
 | `--workers N` | hooks run in parallel |
 | `--samples N` | sample calls shown per rule (0 to 20) |
 | `--permission-mode MODE` | `permission_mode` sent to hooks, or `as-recorded` |
-| `--out FILE` (`--force`) | write the report to a file and print only the headline |
+| `--out FILE` (`--force`) | write the full report to a file and print it without examples (with `--json`, only the headline) |
 | `--json` | JSON instead of Markdown |
 | `--quiet` | no progress lines |
 

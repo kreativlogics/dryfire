@@ -62,5 +62,25 @@ class CheckreinHintTest(helpers.TempCase):
         self.assertIn("plugins/checkrein", err)
 
 
+class ApprovalMessageTest(helpers.TempCase):
+    def test_paths_under_home_paste_as_tilde(self):
+        from dryfire import main
+        self.assertEqual(main._paste_word("/Users/x/src/checkrein", "/Users/x"), "~/src/checkrein")
+        self.assertEqual(main._paste_word("/Users/x/My Code/a", "/Users/x"), "'/Users/x/My Code/a'")
+        self.assertEqual(main._paste_word("/Users/xy/a", "/Users/x"), "/Users/xy/a")
+
+    def test_default_data_folder_is_left_out(self):
+        self.t.write([self.t.user(), self.t.bash("ls")])
+        hook = helpers.py_hook("sys.exit(0)")
+        code, _, err = self.cli("replay", "--quiet", "--hook", hook)
+        self.assertIn("--data", err)  # The test's own data folder is not the default one.
+        from dryfire import main
+        import io
+        out, err2 = io.StringIO(), io.StringIO()
+        code = main.main(["replay", "--quiet", "--project", self.t.project_dir, "--hook", hook], out, err2)
+        self.assertEqual(code, main.EXIT_UNAPPROVED)
+        self.assertNotIn("--data", err2.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
