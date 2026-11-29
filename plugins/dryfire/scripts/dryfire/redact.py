@@ -14,6 +14,7 @@ The aim is "never show a secret", so it masks more than it needs to.
 """
 
 import math
+import os
 import re
 
 from . import secrets
@@ -334,9 +335,29 @@ def _keep_spaced(name, value):
     return _is_reference(value) or value.startswith(("[hidden", "/", ".", "~", "-")) or kinds < 2
 
 
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_PARTS = re.compile(r"[_\-/]+")
+
+
+def _random_part(part):
+    """A part of a UUID-bearing value that still looks generated: long, mixed classes, high entropy."""
+    kinds = sum(1 for rx in (r"[A-Z]", r"[a-z]", r"[0-9]") if re.search(rx, part))
+    return len(part) >= 20 and kinds == 3 and _entropy(part) >= 4.0
+
+
+def _uuid_value_kept(value):
+    """Session ids, connector ids in MCP tool names (mcp__<uuid>__tool) and Claude's project-folder slugs are not
+    secrets. A value holding a UUID is kept when nothing else in it looks generated."""
+    if not _UUID.search(value):
+        return False
+    return not any(_random_part(p) for p in _PARTS.split(_UUID.sub("-", value)) if p)
+
+
 def _sub_long(text):
     def repl(m):
         value = m.group(1)
+        if _uuid_value_kept(value):
+            return value
         has_upper = re.search(r"[A-Z]", value) is not None
         has_lower = re.search(r"[a-z]", value) is not None
         has_digit = re.search(r"[0-9]", value) is not None
@@ -346,6 +367,8 @@ def _sub_long(text):
 
     def repl_slash(m):
         value = m.group(1)
+        if _uuid_value_kept(value):
+            return value
         if len(value) < 32 or max(len(part) for part in value.split("/")) < 8:
             return value
         return repl(m) if _entropy(value) >= 4.5 else value
@@ -464,6 +487,21 @@ def compile_patterns(patterns):
     return out, errors
 
 
+def _slug(path):
+    """Claude Code's folder name for a path: every character but letters and digits becomes '-'."""
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
+
+
+def mask_home(text, home):
+    """The home folder as '~', in its path form (/Users/me/x -> ~/x) and in the slug form Claude Code uses for
+    project and temp folders (-Users-me-src-app -> -Users-~-src-app). /Users/me.other and -Users-meother stay."""
+    text = re.sub(re.escape(home) + r"(?![A-Za-z0-9._\-])", "~", text)
+    slug = _slug(home)
+    if len(slug.strip("-")) > 1:
+        text = re.sub(r"(?<![A-Za-z0-9])" + re.escape(slug) + r"(?![A-Za-z0-9])", _slug(os.path.dirname(home)) + "-~", text)
+    return text
+
+
 class Redactor(object):
     """clean() with the settings of one run."""
 
@@ -502,7 +540,7 @@ class Redactor(object):
         for rx in self.patterns:
             text = rx.sub(HIDDEN % "custom pattern", text)
         if self.redact_home and self.home and len(self.home) > 1:
-            text = re.sub(re.escape(self.home) + r"(?=/|\b|$)", "~", text)
+            text = mask_home(text, self.home)
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         if oneline:
             text = text.replace("\n", " \u23ce ").replace("\t", " ")
